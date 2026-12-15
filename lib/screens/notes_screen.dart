@@ -9,7 +9,7 @@ class NotesScreen extends StatefulWidget {
 }
 
 class _NotesScreenState extends State<NotesScreen> {
-  List> _notes = [];
+  List<dynamic> _notes = [];
 
   @override
   void initState() {
