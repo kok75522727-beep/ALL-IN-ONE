@@ -26,7 +26,11 @@ jobs:
           cache: true
 
       - name: Ensure Android v2 embedding files
-        run: flutter create --platforms=android --project-name utility_box_global .
+        run: |
+          flutter create --platforms=android --project-name utility_box_global .
+          if [ -f android/settings.gradle ]; then
+            sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
+          fi
 
       - name: Install dependencies
         run: flutter pub get
