@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class AppState extends ChangeNotifier {
+class UtilityAppState extends ChangeNotifier {
   bool _isDarkMode = false;
   bool _isVip = false;
 
   bool get isDarkMode => _isDarkMode;
   bool get isVip => _isVip;
 
-  AppState() {
+  UtilityAppState() {
     _loadPrefs();
   }
 
