@@ -23,7 +23,7 @@ class _ToolItem {
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void _openVipSheet(BuildContext context, AppState state) {
+  void _openVipSheet(BuildContext context, UtilityAppState state) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -70,7 +70,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.watch<UtilityAppState>();
     final isDark = state.isDarkMode;
 
     final tools = [
