@@ -10,8 +10,8 @@ class DBHelper {
     _db = await openDatabase(
       path,
       version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
+      onCreate: (database, version) async {
+        await database.execute('''
           CREATE TABLE notes(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT,
