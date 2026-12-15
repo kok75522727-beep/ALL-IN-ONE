@@ -9,7 +9,7 @@ class NotesScreen extends StatefulWidget {
 }
 
 class _NotesScreenState extends State<NotesScreen> {
-  List<dynamic> _notes = [];
+  List> _notes = [];
 
   @override
   void initState() {
@@ -19,9 +19,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Future<void> _load() async {
     final rows = await DBHelper.fetchNotes();
-    if (mounted) {
-      setState(() => _notes = rows);
-    }
+    if (mounted) setState(() => _notes = rows);
   }
 
   Future<void> _showAddDialog() async {
@@ -35,29 +33,16 @@ class _NotesScreenState extends State<NotesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(hintText: 'Title'),
-            ),
-            TextField(
-              controller: contentCtrl,
-              decoration: const InputDecoration(hintText: 'Note content'),
-            ),
+            TextField(controller: titleCtrl, decoration: const InputDecoration(hintText: 'Title')),
+            TextField(controller: contentCtrl, decoration: const InputDecoration(hintText: 'Note content')),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             onPressed: () async {
-              if (titleCtrl.text.trim().isNotEmpty ||
-                  contentCtrl.text.trim().isNotEmpty) {
-                await DBHelper.addNote(
-                  titleCtrl.text.trim(),
-                  contentCtrl.text.trim(),
-                );
+              if (titleCtrl.text.trim().isNotEmpty || contentCtrl.text.trim().isNotEmpty) {
+                await DBHelper.addNote(titleCtrl.text.trim(), contentCtrl.text.trim());
                 await _load();
               }
               if (ctx.mounted) Navigator.pop(ctx);
@@ -84,8 +69,8 @@ class _NotesScreenState extends State<NotesScreen> {
           final n = _notes[i];
           return Card(
             child: ListTile(
-              title: Text(n['title']?.toString() ?? ''),
-              subtitle: Text(n['content']?.toString() ?? ''),
+              title: Text(n['title'] ?? ''),
+              subtitle: Text(n['content'] ?? ''),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
