@@ -33,7 +33,7 @@ class DBHelper {
     });
   }
 
-  static Future<List>> fetchNotes() async {
+  static Future<List> fetchNotes() async {
     final database = await db;
     return database.query('notes', orderBy: 'id DESC');
   }
