@@ -13,7 +13,7 @@ void main() async {
 
   runApp(
     ChangeNotifierProvider(
-      create: (_) => AppState(),
+      create: (_) => UtilityAppState(),
       child: const UtilityBoxApp(),
     ),
   );
@@ -24,7 +24,7 @@ class UtilityBoxApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.watch<UtilityAppState>();
 
     return MaterialApp(
       title: 'UtilityBox',
