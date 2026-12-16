@@ -31,7 +31,7 @@ jobs:
           python3 - << 'EOF'
           import pathlib, re
 
-          KOTLIN_VER = "2.0.20"
+          KOTLIN_VER = "1.9.24"
 
           for name in ["android/settings.gradle", "android/settings.gradle.kts", "android/build.gradle", "android/build.gradle.kts"]:
               p = pathlib.Path(name)
@@ -48,7 +48,7 @@ jobs:
                       text,
                   )
                   text = re.sub(
-                      r'(kotlin-gradle-plugin:)1\.[0-9]+\.[0-9]+',
+                      r'(kotlin-gradle-plugin["\']?\s*[:=]\s*["\']?)[^"\'\s,)]+',
                       rf'\g<1>{KOTLIN_VER}',
                       text,
                   )
@@ -58,9 +58,15 @@ jobs:
               p = pathlib.Path(name)
               if p.exists():
                   text = p.read_text(encoding="utf-8")
-                  text = re.sub(r'\b(compileSdk(?:Version)?\s*=?\s*)35\b', r'\g<1>34', text)
-                  text = re.sub(r'\b(targetSdk(?:Version)?\s*=?\s*)35\b', r'\g<1>34', text)
+                  text = re.sub(r'compileSdk\s*=?\s*[^\s\n]+', 'compileSdk = 34', text)
+                  text = re.sub(r'compileSdkVersion\s+[^\s\n]+', 'compileSdkVersion 34', text)
+                  text = re.sub(r'targetSdk\s*=?\s*[^\s\n]+', 'targetSdk = 34', text)
+                  text = re.sub(r'targetSdkVersion\s+[^\s\n]+', 'targetSdkVersion 34', text)
                   p.write_text(text, encoding="utf-8")
+                  print(f"=== {name} ===")
+                  for line in text.splitlines():
+                      if "Sdk" in line or "sdk" in line:
+                          print(line)
           EOF
 
       - name: Install dependencies
