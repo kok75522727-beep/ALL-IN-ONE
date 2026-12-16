@@ -28,14 +28,36 @@ jobs:
       - name: Ensure Android v2 embedding files
         run: |
           flutter create --platforms=android --project-name utility_box_global .
-          if [ -f android/settings.gradle ]; then
-            sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
-          fi
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
-            if [ -f "$f" ]; then
-              sed -i 's/compileSdk = 35/compileSdk = 34/g; s/compileSdkVersion 35/compileSdkVersion 34/g; s/targetSdk = 35/targetSdk = 34/g; s/targetSdkVersion 35/targetSdkVersion 34/g' "$f"
-            fi
-          done
+          python3 - << 'EOF'
+          import pathlib, re
+
+          sg = pathlib.Path("android/settings.gradle")
+          if sg.exists():
+              text = sg.read_text(encoding="utf-8")
+              text = re.sub(
+                  r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'])[^"\']+(["\'])',
+                  r'\g<1>1.9.24\g<2>',
+                  text,
+              )
+              sg.write_text(text, encoding="utf-8")
+
+          bg = pathlib.Path("android/build.gradle")
+          if bg.exists():
+              text = bg.read_text(encoding="utf-8")
+              text = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                  r'\g<1>1.9.24\g<2>',
+                  text,
+              )
+              bg.write_text(text, encoding="utf-8")
+
+          for p in [pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")]:
+              if p.exists():
+                  text = p.read_text(encoding="utf-8")
+                  text = re.sub(r'\b(compileSdk(?:Version)?\s*=?\s*)35\b', r'\g<1>34', text)
+                  text = re.sub(r'\b(targetSdk(?:Version)?\s*=?\s*)35\b', r'\g<1>34', text)
+                  p.write_text(text, encoding="utf-8")
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
