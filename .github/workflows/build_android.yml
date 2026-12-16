@@ -28,9 +28,16 @@ jobs:
       - name: Ensure Android v2 embedding files
         run: |
           flutter create --platforms=android --project-name utility_box_global .
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
           if [ -f android/settings.gradle ]; then
             sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
           fi
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/compileSdk = 35/compileSdk = 34/g; s/compileSdkVersion 35/compileSdkVersion 34/g; s/targetSdk = 35/targetSdk = 34/g; s/targetSdkVersion 35/targetSdkVersion 34/g' "$f"
+            fi
+          done
 
       - name: Install dependencies
         run: flutter pub get
