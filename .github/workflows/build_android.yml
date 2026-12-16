@@ -31,27 +31,31 @@ jobs:
           python3 - << 'EOF'
           import pathlib, re
 
-          sg = pathlib.Path("android/settings.gradle")
-          if sg.exists():
-              text = sg.read_text(encoding="utf-8")
-              text = re.sub(
-                  r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'])[^"\']+(["\'])',
-                  r'\g<1>1.9.24\g<2>',
-                  text,
-              )
-              sg.write_text(text, encoding="utf-8")
+          KOTLIN_VER = "2.0.20"
 
-          bg = pathlib.Path("android/build.gradle")
-          if bg.exists():
-              text = bg.read_text(encoding="utf-8")
-              text = re.sub(
-                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
-                  r'\g<1>1.9.24\g<2>',
-                  text,
-              )
-              bg.write_text(text, encoding="utf-8")
+          for name in ["android/settings.gradle", "android/settings.gradle.kts", "android/build.gradle", "android/build.gradle.kts"]:
+              p = pathlib.Path(name)
+              if p.exists():
+                  text = p.read_text(encoding="utf-8")
+                  text = re.sub(
+                      r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'])[^"\']+(["\'])',
+                      rf'\g<1>{KOTLIN_VER}\g<2>',
+                      text,
+                  )
+                  text = re.sub(
+                      r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                      rf'\g<1>{KOTLIN_VER}\g<2>',
+                      text,
+                  )
+                  text = re.sub(
+                      r'(kotlin-gradle-plugin:)1\.[0-9]+\.[0-9]+',
+                      rf'\g<1>{KOTLIN_VER}',
+                      text,
+                  )
+                  p.write_text(text, encoding="utf-8")
 
-          for p in [pathlib.Path("android/app/build.gradle"), pathlib.Path("android/app/build.gradle.kts")]:
+          for name in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              p = pathlib.Path(name)
               if p.exists():
                   text = p.read_text(encoding="utf-8")
                   text = re.sub(r'\b(compileSdk(?:Version)?\s*=?\s*)35\b', r'\g<1>34', text)
