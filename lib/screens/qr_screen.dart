@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -18,9 +19,11 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     facing: CameraFacing.back,
     torchEnabled: false,
   );
+  final ImagePicker _picker = ImagePicker();
 
   String? _scannedValue;
   bool _torchOn = false;
+  bool _checkingGallery = false;
   final TextEditingController _genCtrl =
       TextEditingController(text: 'https://example.com');
 
@@ -43,6 +46,14 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  void _onCodeFound(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty || cleaned == _scannedValue) return;
+    _scanLineCtrl.stop();
+    HapticFeedback.mediumImpact();
+    setState(() => _scannedValue = cleaned);
+  }
+
   void _resetScan() {
     setState(() => _scannedValue = null);
     if (!_scanLineCtrl.isAnimating) {
@@ -54,6 +65,36 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     await _scannerCtrl.toggleTorch();
     if (!mounted) return;
     setState(() => _torchOn = !_torchOn);
+  }
+
+  Future<void> _scanFromGallery() async {
+    if (_checkingGallery) return;
+    setState(() => _checkingGallery = true);
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      if (image == null) return;
+
+      final BarcodeCapture? capture = await _scannerCtrl.analyzeImage(image.path);
+      final String? raw = capture?.barcodes.firstOrNull?.rawValue;
+
+      if (!mounted) return;
+      if (raw != null && raw.trim().isNotEmpty) {
+        _onCodeFound(raw);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No QR code or barcode found in this image')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read the selected image')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _checkingGallery = false);
+      }
+    }
   }
 
   @override
@@ -92,10 +133,8 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                 controller: _scannerCtrl,
                 onDetect: (capture) {
                   final raw = capture.barcodes.firstOrNull?.rawValue;
-                  if (raw != null && raw.trim().isNotEmpty && raw != _scannedValue) {
-                    _scanLineCtrl.stop();
-                    HapticFeedback.mediumImpact();
-                    setState(() => _scannedValue = raw);
+                  if (raw != null) {
+                    _onCodeFound(raw);
                   }
                 },
               ),
@@ -108,17 +147,41 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
               Positioned(
                 top: 16,
                 right: 16,
-                child: Material(
-                  color: Colors.black54,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    icon: Icon(
-                      _torchOn ? Icons.flash_on : Icons.flash_off,
-                      color: _torchOn ? Colors.amber : Colors.white,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        icon: _checkingGallery
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.photo_library_outlined, color: Colors.white),
+                        tooltip: 'Scan from Gallery',
+                        onPressed: _checkingGallery ? null : _scanFromGallery,
+                      ),
                     ),
-                    tooltip: 'Flash',
-                    onPressed: _toggleTorch,
-                  ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        icon: Icon(
+                          _torchOn ? Icons.flash_on : Icons.flash_off,
+                          color: _torchOn ? Colors.amber : Colors.white,
+                        ),
+                        tooltip: 'Flash',
+                        onPressed: _toggleTorch,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Positioned(
@@ -134,8 +197,8 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                     ),
                     child: Text(
                       hasResult
-                          ? 'QR code detected'
-                          : 'Align QR code inside the square frame',
+                          ? 'Code detected'
+                          : 'Align QR or barcode inside the square frame',
                       style: const TextStyle(color: Colors.white, fontSize: 13),
                     ),
                   ),
@@ -177,11 +240,14 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: SelectableText(
-                  _scannedValue ?? 'Point camera at a QR code inside the frame',
+                  _scannedValue ?? 'Point camera at a code or pick a photo from Gallery',
                   style: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -328,7 +394,6 @@ class _QrScannerOverlayPainter extends CustomPainter {
     final double top = (size.height - boxSize) / 2 - 14;
     final Rect scanRect = Rect.fromLTWH(left, top, boxSize, boxSize);
 
-    // Dimmed overlay outside the square scan box
     final Path dimPath = Path()
       ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
       ..addRRect(RRect.fromRectAndRadius(scanRect, const Radius.circular(16)))
@@ -336,20 +401,18 @@ class _QrScannerOverlayPainter extends CustomPainter {
 
     canvas.drawPath(
       dimPath,
-      Paint()..color = Colors.black.withOpacity(0.55),
+      Paint()..color = Colors.black.withValues(alpha: 0.55),
     );
 
-    // Subtle border around scan square
     final Color accentColor = isDetected ? Colors.greenAccent : Colors.white;
     canvas.drawRRect(
       RRect.fromRectAndRadius(scanRect, const Radius.circular(16)),
       Paint()
-        ..color = accentColor.withOpacity(0.35)
+        ..color = accentColor.withValues(alpha: 0.35)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
 
-    // Corner brackets
     const double cornerLen = 28.0;
     const double strokeW = 4.0;
     final Paint cornerPaint = Paint()
@@ -358,32 +421,27 @@ class _QrScannerOverlayPainter extends CustomPainter {
       ..strokeWidth = strokeW
       ..strokeCap = StrokeCap.round;
 
-    // Top-left
     canvas.drawLine(Offset(left, top + cornerLen), Offset(left, top), cornerPaint);
     canvas.drawLine(Offset(left, top), Offset(left + cornerLen, top), cornerPaint);
 
-    // Top-right
     final double right = left + boxSize;
     canvas.drawLine(Offset(right - cornerLen, top), Offset(right, top), cornerPaint);
     canvas.drawLine(Offset(right, top), Offset(right, top + cornerLen), cornerPaint);
 
-    // Bottom-left
     final double bottom = top + boxSize;
     canvas.drawLine(Offset(left, bottom - cornerLen), Offset(left, bottom), cornerPaint);
     canvas.drawLine(Offset(left, bottom), Offset(left + cornerLen, bottom), cornerPaint);
 
-    // Bottom-right
     canvas.drawLine(Offset(right - cornerLen, bottom), Offset(right, bottom), cornerPaint);
     canvas.drawLine(Offset(right, bottom), Offset(right, bottom - cornerLen), cornerPaint);
 
-    // Moving scan line inside box
     final double lineY = top + 12 + (boxSize - 24) * scanLineProgress.value;
     final Rect lineRect = Rect.fromLTWH(left + 10, lineY - 1.5, boxSize - 20, 3);
     final Paint linePaint = Paint()
       ..shader = LinearGradient(
         colors: [
           Colors.transparent,
-          (isDetected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.9),
+          (isDetected ? Colors.greenAccent : Colors.redAccent).withValues(alpha: 0.9),
           Colors.transparent,
         ],
       ).createShader(lineRect);
