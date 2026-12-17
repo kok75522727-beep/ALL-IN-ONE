@@ -243,7 +243,7 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                   color: Theme.of(context)
                       .colorScheme
                       .surfaceContainerHighest
-                      .withValues(alpha: 0.5),
+                      .withOpacity(0.5),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: SelectableText(
@@ -401,14 +401,14 @@ class _QrScannerOverlayPainter extends CustomPainter {
 
     canvas.drawPath(
       dimPath,
-      Paint()..color = Colors.black.withValues(alpha: 0.55),
+      Paint()..color = Colors.black.withOpacity(0.55),
     );
 
     final Color accentColor = isDetected ? Colors.greenAccent : Colors.white;
     canvas.drawRRect(
       RRect.fromRectAndRadius(scanRect, const Radius.circular(16)),
       Paint()
-        ..color = accentColor.withValues(alpha: 0.35)
+        ..color = accentColor.withOpacity(0.35)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
@@ -441,7 +441,7 @@ class _QrScannerOverlayPainter extends CustomPainter {
       ..shader = LinearGradient(
         colors: [
           Colors.transparent,
-          (isDetected ? Colors.greenAccent : Colors.redAccent).withValues(alpha: 0.9),
+          (isDetected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.9),
           Colors.transparent,
         ],
       ).createShader(lineRect);
