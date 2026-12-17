@@ -25,6 +25,16 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Ensure Android v2 embedding files
         run: |
           flutter create --platforms=android --project-name utility_box_global .
@@ -47,7 +57,7 @@ jobs:
                   p.write_text(s, encoding="utf-8")
 
           for rel in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              p = Path(rel)
+              p = Path(name := rel)
               if p.exists():
                   s = p.read_text(encoding="utf-8")
                   s = s.replace("flutter.compileSdkVersion", "34")
