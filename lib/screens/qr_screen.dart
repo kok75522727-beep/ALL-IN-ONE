@@ -126,6 +126,7 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     return Column(
       children: [
         Expanded(
+          flex: hasResult ? 4 : 6,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -185,12 +186,12 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                 ),
               ),
               Positioned(
-                bottom: 20,
+                bottom: 14,
                 left: 16,
                 right: 16,
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: Colors.black54,
                       borderRadius: BorderRadius.circular(20),
@@ -207,67 +208,74 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
             ],
           ),
         ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            border: Border(
-              top: BorderSide(color: Theme.of(context).dividerColor),
+        Flexible(
+          flex: hasResult ? 5 : 2,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              border: Border(
+                top: BorderSide(color: Theme.of(context).dividerColor),
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  const Text(
-                    'Result',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                  const Spacer(),
-                  if (hasResult)
-                    TextButton.icon(
-                      onPressed: _resetScan,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Scan Again'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      'Result',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest
-                      .withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(10),
+                    const Spacer(),
+                    if (hasResult)
+                      TextButton.icon(
+                        onPressed: _resetScan,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Scan Again'),
+                      ),
+                  ],
                 ),
-                child: SelectableText(
-                  _scannedValue ?? 'Point camera at a code or pick a photo from Gallery',
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-              if (hasResult) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: _scannedValue!));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied to clipboard')),
-                      );
-                    },
-                    icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('Copy Result'),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withOpacity(0.5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        _scannedValue ??
+                            'Point camera at a code or pick a photo from Gallery',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
                   ),
                 ),
+                if (hasResult) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: _scannedValue!));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Copied to clipboard')),
+                        );
+                      },
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('Copy Result'),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -389,9 +397,9 @@ class _QrScannerOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double boxSize = (size.width * 0.66).clamp(180.0, 290.0);
+    final double boxSize = (size.width * 0.64).clamp(160.0, 270.0);
     final double left = (size.width - boxSize) / 2;
-    final double top = (size.height - boxSize) / 2 - 14;
+    final double top = (size.height - boxSize) / 2 - 10;
     final Rect scanRect = Rect.fromLTWH(left, top, boxSize, boxSize);
 
     final Path dimPath = Path()
