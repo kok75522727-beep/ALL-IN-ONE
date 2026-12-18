@@ -11,7 +11,7 @@ class NotesScreen extends StatefulWidget {
 
 class _NotesScreenState extends State<NotesScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
-  List> _notes = [];
+  List _notes = [];
   String _query = '';
   bool _loading = true;
 
