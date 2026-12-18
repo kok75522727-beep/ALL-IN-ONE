@@ -33,7 +33,9 @@ class _NotesScreenState extends State<NotesScreen> {
       final rows = await DBHelper.fetchNotes();
       if (mounted) {
         setState(() {
-          _notes = List>.from(rows);
+          _notes = rows
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList();
         });
       }
     } finally {
@@ -101,7 +103,6 @@ class _NotesScreenState extends State<NotesScreen> {
     if (isEdit) {
       final id = existing['id'] as int;
       try {
-        // Replace delete+add with DBHelper.updateNote(id, title, content) if you add it to DBHelper.
         await DBHelper.deleteNote(id);
         await DBHelper.addNote(title, content);
       } catch (_) {
