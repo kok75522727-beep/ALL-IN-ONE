@@ -34,7 +34,7 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
   bool _torchOn = false;
   bool _checkingGallery = false;
 
-  final List _history = >[];
+  final List> _history = >[];
   final TextEditingController _genCtrl =
       TextEditingController(text: 'https://example.com');
 
@@ -469,7 +469,7 @@ class _QrScannerOverlayPainter extends CustomPainter {
 
     canvas.drawPath(
       dimPath,
-      Paint()..color = Colors.black.withValues(alpha: 0.55),
+      Paint()..color = Colors.black.withOpacity(0.55),
     );
 
     final double lineY = top + 12 + (boxSize - 24) * scanLineProgress.value;
@@ -479,7 +479,7 @@ class _QrScannerOverlayPainter extends CustomPainter {
         colors: <Color>[
           Colors.transparent,
           (isDetected ? Colors.greenAccent : Colors.redAccent)
-              .withValues(alpha: 0.9),
+              .withOpacity(0.9),
           Colors.transparent,
         ],
       ).createShader(lineRect);
