@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../services/totp_service.dart';
+import '../core/services/totp_service.dart';
 
 class AuthenticatorScreen extends StatefulWidget {
   const AuthenticatorScreen({super.key});
