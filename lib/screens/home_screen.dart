@@ -9,6 +9,8 @@ import 'compress_screen.dart';
 import 'pdf_merge_screen.dart';
 import 'converter_screen.dart';
 import 'notes_screen.dart';
+import 'authenticator_screen.dart';
+import 'pdf_reader_screen.dart';
 
 class _ToolItem {
   final String title;
@@ -42,7 +44,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Ad-free experience across all 6 offline tools.',
+              'Ad-free experience across all 8 offline tools.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
@@ -75,11 +77,13 @@ class HomeScreen extends StatelessWidget {
 
     final tools = [
       _ToolItem('QR Code', 'Scan & Generate', LucideIcons.qrCode, Colors.blue, const QrScreen()),
-      _ToolItem('Image to PDF', 'Scan or Pick Photos', LucideIcons.fileText, Colors.indigo, const DocPdfScreen()),
+      _ToolItem('Doc & Image PDF', 'Scan or Pick Photos', LucideIcons.fileText, Colors.indigo, const DocPdfScreen()),
       _ToolItem('Compress Image', 'Reduce File Size', LucideIcons.minimize2, Colors.teal, const CompressScreen()),
       _ToolItem('Merge PDF', 'Combine PDF Files', LucideIcons.files, Colors.deepOrange, const PdfMergeScreen()),
       _ToolItem('Unit Converter', 'Metric & Imperial', LucideIcons.arrowLeftRight, Colors.green, const ConverterScreen()),
       _ToolItem('Quick Notes', 'Offline SQLite', LucideIcons.stickyNote, Colors.amber.shade700, const NotesScreen()),
+      _ToolItem('Authenticator', '2FA / TOTP Codes', LucideIcons.shieldCheck, Colors.purple, const AuthenticatorScreen()),
+      _ToolItem('PDF Reader', 'View PDF Files', LucideIcons.bookOpen, Colors.red, const PdfReaderScreen()),
     ];
 
     return Scaffold(
@@ -144,15 +148,11 @@ class HomeScreen extends StatelessWidget {
                           children: [
                             Text(
                               item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               item.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: isDark ? Colors.grey[400] : Colors.grey[600],
@@ -167,13 +167,7 @@ class HomeScreen extends StatelessWidget {
               },
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: AdBannerBox(isVip: state.isVip),
-            ),
-          ),
+          AdBannerBox(isVip: state.isVip),
         ],
       ),
     );
