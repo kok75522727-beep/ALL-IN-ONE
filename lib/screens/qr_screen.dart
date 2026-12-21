@@ -33,8 +33,8 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
   String? _scannedFormat;
   bool _torchOn = false;
   bool _checkingGallery = false;
-
-  final List> _history = >[];
+  
+final List _history = [];
 final TextEditingController _genCtrl = TextEditingController(text: 'https://example.com');
 
   @override
