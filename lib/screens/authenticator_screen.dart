@@ -18,7 +18,7 @@ class _AuthenticatorScreenState extends State<AuthenticatorScreen> {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _storageKey = 'totp_accounts_v1';
 
-  final List> _accounts = >[];
+  final List _accounts = >[];
   Timer? _timer;
   int _remaining = 30;
 
