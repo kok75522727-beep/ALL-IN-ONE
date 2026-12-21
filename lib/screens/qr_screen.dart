@@ -284,7 +284,7 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                       color: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withValues(alpha: 0.5),
+                          .withOpacity(0.5)
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: SingleChildScrollView(
