@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 
 class QrScreen extends StatefulWidget {
   const QrScreen({super.key});
@@ -14,7 +15,14 @@ class QrScreen extends StatefulWidget {
 class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
   late final TabController _tab;
   late final AnimationController _scanLineCtrl;
+
   final MobileScannerController _scannerCtrl = MobileScannerController(
+    formats: const <BarcodeFormat>[
+      BarcodeFormat.qrCode,
+      BarcodeFormat.ean13,
+      BarcodeFormat.upcA,
+      BarcodeFormat.code128,
+    ],
     detectionSpeed: DetectionSpeed.normal,
     facing: CameraFacing.back,
     torchEnabled: false,
@@ -22,15 +30,18 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
   final ImagePicker _picker = ImagePicker();
 
   String? _scannedValue;
+  String? _scannedFormat;
   bool _torchOn = false;
   bool _checkingGallery = false;
+
+  final List> _history = >[];
   final TextEditingController _genCtrl =
       TextEditingController(text: 'https://example.com');
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
+    _tab = TabController(length: 3, vsync: this);
     _scanLineCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -46,16 +57,39 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _onCodeFound(String raw) {
-    final cleaned = raw.trim();
-    if (cleaned.isEmpty || cleaned == _scannedValue) return;
+  void _onCodeFound(String raw, {String format = 'code'}) {
+    final String cleaned = raw.trim();
+    if (cleaned.isEmpty) return;
+
+    final bool isDuplicate =
+        _scannedValue == cleaned && _scannedFormat == format;
     _scanLineCtrl.stop();
-    HapticFeedback.mediumImpact();
-    setState(() => _scannedValue = cleaned);
+    if (!isDuplicate) {
+      HapticFeedback.mediumImpact();
+    }
+
+    setState(() {
+      _scannedValue = cleaned;
+      _scannedFormat = format;
+      _history.removeWhere(
+        (item) => item['value'] == cleaned && item['format'] == format,
+      );
+      _history.insert(0, <String, String>{
+        'value': cleaned,
+        'format': format,
+        'time': DateTime.now().toIso8601String(),
+      });
+      if (_history.length > 50) {
+        _history.removeLast();
+      }
+    });
   }
 
   void _resetScan() {
-    setState(() => _scannedValue = null);
+    setState(() {
+      _scannedValue = null;
+      _scannedFormat = null;
+    });
     if (!_scanLineCtrl.isAnimating) {
       _scanLineCtrl.repeat(reverse: true);
     }
@@ -75,14 +109,17 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
       if (image == null) return;
 
       final BarcodeCapture? capture = await _scannerCtrl.analyzeImage(image.path);
-      final String? raw = capture?.barcodes.firstOrNull?.rawValue;
+      final Barcode? barcode = capture?.barcodes.firstOrNull;
+      final String? raw = barcode?.rawValue;
 
       if (!mounted) return;
       if (raw != null && raw.trim().isNotEmpty) {
-        _onCodeFound(raw);
+        _onCodeFound(raw, format: barcode?.format.name ?? 'image');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No QR code or barcode found in this image')),
+          const SnackBar(
+            content: Text('No QR code or barcode found in this image'),
+          ),
         );
       }
     } catch (_) {
@@ -97,24 +134,38 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     }
   }
 
+  Future<void> _copyText(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Copied to clipboard')),
+    );
+  }
+
+  Future<void> _shareText(String text) async {
+    await Share.share(text);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('QR Code'),
+        title: const Text('QR & Barcode'),
         bottom: TabBar(
           controller: _tab,
-          tabs: const [
+          tabs: const <Tab>[
             Tab(icon: Icon(Icons.qr_code_scanner), text: 'Scan'),
             Tab(icon: Icon(Icons.qr_code_2), text: 'Generate'),
+            Tab(icon: Icon(Icons.history), text: 'History'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tab,
-        children: [
+        children: <Widget>[
           _buildScanTab(context),
           _buildGenerateTab(context),
+          _buildHistoryTab(context),
         ],
       ),
     );
@@ -124,18 +175,19 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
     final bool hasResult = _scannedValue != null;
 
     return Column(
-      children: [
+      children: <Widget>[
         Expanded(
           flex: hasResult ? 4 : 6,
           child: Stack(
             fit: StackFit.expand,
-            children: [
+            children: <Widget>[
               MobileScanner(
                 controller: _scannerCtrl,
-                onDetect: (capture) {
-                  final raw = capture.barcodes.firstOrNull?.rawValue;
+                onDetect: (BarcodeCapture capture) {
+                  final Barcode? code = capture.barcodes.firstOrNull;
+                  final String? raw = code?.rawValue;
                   if (raw != null) {
-                    _onCodeFound(raw);
+                    _onCodeFound(raw, format: code?.format.name ?? 'unknown');
                   }
                 },
               ),
@@ -150,7 +202,7 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                 right: 16,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
+                  children: <Widget>[
                     Material(
                       color: Colors.black54,
                       shape: const CircleBorder(),
@@ -164,7 +216,10 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Icon(Icons.photo_library_outlined, color: Colors.white),
+                            : const Icon(
+                                Icons.photo_library_outlined,
+                                color: Colors.white,
+                              ),
                         tooltip: 'Scan from Gallery',
                         onPressed: _checkingGallery ? null : _scanFromGallery,
                       ),
@@ -185,26 +240,6 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              Positioned(
-                bottom: 14,
-                left: 16,
-                right: 16,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      hasResult
-                          ? 'Code detected'
-                          : 'Align QR or barcode inside the square frame',
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -221,12 +256,15 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Row(
-                  children: [
-                    const Text(
-                      'Result',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  children: <Widget>[
+                    Text(
+                      hasResult ? 'Result (${_scannedFormat ?? ''})' : 'Result',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                     const Spacer(),
                     if (hasResult)
@@ -246,32 +284,38 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                       color: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withOpacity(0.5),
+                          .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: SingleChildScrollView(
                       child: SelectableText(
                         _scannedValue ??
-                            'Point camera at a code or pick a photo from Gallery',
+                            'Point camera at a QR, EAN-13, UPC-A, or Code 128 barcode',
                         style: const TextStyle(fontSize: 14),
                       ),
                     ),
                   ),
                 ),
-                if (hasResult) ...[
+                if (hasResult) ...<Widget>[
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: _scannedValue!));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Copied to clipboard')),
-                        );
-                      },
-                      icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('Copy Result'),
-                    ),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _copyText(_scannedValue!),
+                          icon: const Icon(Icons.copy, size: 18),
+                          label: const Text('Copy'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _shareText(_scannedValue!),
+                          icon: const Icon(Icons.share, size: 18),
+                          label: const Text('Share'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -283,40 +327,12 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildGenerateTab(BuildContext context) {
-    final trimmed = _genCtrl.text.trim();
+    final String trimmed = _genCtrl.text.trim();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ActionChip(
-                label: const Text('Sample URL'),
-                onPressed: () {
-                  _genCtrl.text = 'https://example.com';
-                  setState(() {});
-                },
-              ),
-              ActionChip(
-                label: const Text('Wi-Fi Format'),
-                onPressed: () {
-                  _genCtrl.text = 'WIFI:T:WPA;S:MyWiFi;P:12345678;;';
-                  setState(() {});
-                },
-              ),
-              ActionChip(
-                label: const Text('Plain Text'),
-                onPressed: () {
-                  _genCtrl.text = 'Hello from UtilityBox!';
-                  setState(() {});
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+        children: <Widget>[
           TextField(
             controller: _genCtrl,
             maxLines: 3,
@@ -335,14 +351,13 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
             ),
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           if (trimmed.isNotEmpty)
             Card(
-              elevation: 2,
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
-                  children: [
+                  children: <Widget>[
                     Container(
                       color: Colors.white,
                       padding: const EdgeInsets.all(12),
@@ -353,35 +368,80 @@ class _QrScreenState extends State<QrScreen> with TickerProviderStateMixin {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      trimmed,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: trimmed));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('QR text copied')),
-                        );
-                      },
-                      icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('Copy QR Text'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        OutlinedButton.icon(
+                          onPressed: () => _copyText(trimmed),
+                          icon: const Icon(Icons.copy, size: 18),
+                          label: const Text('Copy'),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton.icon(
+                          onPressed: () => _shareText(trimmed),
+                          icon: const Icon(Icons.share, size: 18),
+                          label: const Text('Share'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Text('Enter text or a URL above to generate a QR code.'),
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHistoryTab(BuildContext context) {
+    if (_history.isEmpty) {
+      return const Center(child: Text('No scan history yet'));
+    }
+
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: <Widget>[
+              Text('Recent Scans (${_history.length})'),
+              const Spacer(),
+              TextButton(
+                onPressed: () => setState(() => _history.clear()),
+                child: const Text('Clear'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            itemCount: _history.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (BuildContext context, int index) {
+              final Map<String, String> item = _history[index];
+              final String value = item['value'] ?? '';
+              final String format = item['format'] ?? '';
+              return ListTile(
+                title: Text(value, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(format),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    IconButton(
+                      icon: const Icon(Icons.copy),
+                      onPressed: () => _copyText(value),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.share),
+                      onPressed: () => _shareText(value),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -409,47 +469,17 @@ class _QrScannerOverlayPainter extends CustomPainter {
 
     canvas.drawPath(
       dimPath,
-      Paint()..color = Colors.black.withOpacity(0.55),
+      Paint()..color = Colors.black.withValues(alpha: 0.55),
     );
-
-    final Color accentColor = isDetected ? Colors.greenAccent : Colors.white;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(scanRect, const Radius.circular(16)),
-      Paint()
-        ..color = accentColor.withOpacity(0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-
-    const double cornerLen = 28.0;
-    const double strokeW = 4.0;
-    final Paint cornerPaint = Paint()
-      ..color = isDetected ? Colors.greenAccent : Colors.cyanAccent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeW
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawLine(Offset(left, top + cornerLen), Offset(left, top), cornerPaint);
-    canvas.drawLine(Offset(left, top), Offset(left + cornerLen, top), cornerPaint);
-
-    final double right = left + boxSize;
-    canvas.drawLine(Offset(right - cornerLen, top), Offset(right, top), cornerPaint);
-    canvas.drawLine(Offset(right, top), Offset(right, top + cornerLen), cornerPaint);
-
-    final double bottom = top + boxSize;
-    canvas.drawLine(Offset(left, bottom - cornerLen), Offset(left, bottom), cornerPaint);
-    canvas.drawLine(Offset(left, bottom), Offset(left + cornerLen, bottom), cornerPaint);
-
-    canvas.drawLine(Offset(right - cornerLen, bottom), Offset(right, bottom), cornerPaint);
-    canvas.drawLine(Offset(right, bottom), Offset(right, bottom - cornerLen), cornerPaint);
 
     final double lineY = top + 12 + (boxSize - 24) * scanLineProgress.value;
     final Rect lineRect = Rect.fromLTWH(left + 10, lineY - 1.5, boxSize - 20, 3);
     final Paint linePaint = Paint()
       ..shader = LinearGradient(
-        colors: [
+        colors: <Color>[
           Colors.transparent,
-          (isDetected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.9),
+          (isDetected ? Colors.greenAccent : Colors.redAccent)
+              .withValues(alpha: 0.9),
           Colors.transparent,
         ],
       ).createShader(lineRect);
