@@ -18,7 +18,7 @@ class _AuthenticatorScreenState extends State<AuthenticatorScreen> {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
   static const String _storageKey = 'totp_accounts_v1';
 
-  final List> _accounts = >[];
+  final List _accounts = [];
   Timer? _timer;
   int _remaining = 30;
 
@@ -52,7 +52,7 @@ class _AuthenticatorScreenState extends State<AuthenticatorScreen> {
   Future<void> _loadAccounts() async {
     final String? raw = await _storage.read(key: _storageKey);
     if (raw == null || raw.isEmpty || !mounted) return;
-    final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
+    final List decoded = jsonDecode(raw) as List;
     setState(() {
       _accounts
         ..clear()
